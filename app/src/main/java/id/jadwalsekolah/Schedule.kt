@@ -28,8 +28,7 @@ data class Status(val before: String, val bold: String = "", val after: String =
     val plain: String get() = before + bold + after
 }
 
-data class WidgetRow(val time: String, val name: String, val now: Boolean)
-data class WidgetModel(val title: String, val date: String, val sub: String, val rows: List<WidgetRow>)
+data class WidgetModel(val label: String, val main: String, val time: String, val later: String)
 
 fun clock(m: Int): String = String.format(Locale.US, "%02d.%02d", m / 60, m % 60)
 
@@ -154,36 +153,34 @@ object Schedule {
         }
     }
 
-    /** Isi widget home screen. Subjudul sengaja tanpa hitungan menit, supaya tidak basi di antara dua pembaruan. */
+    /**
+     * Isi widget: satu pelajaran (sekarang atau berikutnya), jamnya, dan pelajaran sesudahnya.
+     * Tidak ada hitungan menit, supaya isinya tidak basi di antara dua pembaruan.
+     */
     fun widgetModel(cal: Calendar): WidgetModel {
         val dow = dayOfWeek(cal)
         val nowMin = minutes(cal)
-        val date = "${cal.get(Calendar.DAY_OF_MONTH)} ${months[cal.get(Calendar.MONTH)].take(3)}"
 
         if (dow in 1..5) {
-            val ev = evaluate(dow, nowMin, true)
-            if (nowMin < ev.last.end) {
-                val sub = when {
-                    ev.cur >= 0 && ev.rows[ev.cur].slot.kind == Kind.LESSON ->
-                        "Sekarang · sampai ${clock(ev.rows[ev.cur].slot.end)}"
-                    ev.cur >= 0 -> "${ev.rows[ev.cur].slot.name} · lanjut ${clock(ev.rows[ev.cur].slot.end)}"
-                    else -> "Mulai ${ev.first.startText}"
-                }
-                val rows = ev.rows
-                    .filter { it.slot.kind == Kind.LESSON && it.state != State.DONE }
-                    .map { WidgetRow(it.slot.range, it.slot.name, it.state == State.NOW) }
-                return WidgetModel(dayFull[dow], date, sub, rows)
+            val lessons = days.getValue(dow).filter { it.kind == Kind.LESSON }
+            val idx = lessons.indexOfFirst { nowMin < it.end }
+            if (idx >= 0) {
+                val l = lessons[idx]
+                val label = if (nowMin >= l.start) "Sekarang" else "Berikutnya"
+                return widgetOf(label, l, lessons.getOrNull(idx + 1), null)
             }
-            // Pelajaran hari ini sudah selesai: tampilkan hari sekolah berikutnya.
-            val nd = if (dow == 5) 1 else dow + 1
-            val title = if (dow == 5) dayFull[1] else "Besok · " + dayFull[nd]
-            return WidgetModel(title, date, "Pelajaran hari ini selesai", lessonRows(nd))
         }
-        return WidgetModel(dayFull[1], date, "Akhir pekan", lessonRows(1))
+        // Pelajaran hari ini sudah selesai atau akhir pekan: pelajaran pertama hari sekolah berikutnya.
+        val nd = if (dow in 1..4) dow + 1 else 1
+        val lessons = days.getValue(nd).filter { it.kind == Kind.LESSON }
+        return widgetOf("Berikutnya", lessons[0], lessons.getOrNull(1), dayFull[nd])
     }
 
-    private fun lessonRows(day: Int): List<WidgetRow> =
-        days.getValue(day).filter { it.kind == Kind.LESSON }.map { WidgetRow(it.range, it.name, false) }
+    private fun widgetOf(label: String, l: Slot, after: Slot?, dayName: String?): WidgetModel {
+        val time = (if (dayName != null) "$dayName · " else "") + l.range
+        val later = if (after != null) "Lalu ${after.name} · ${after.startText}" else "Lalu pulang · ${clock(l.end)}"
+        return WidgetModel(label, l.name, time, later)
+    }
 
     /** Saat berikutnya widget perlu digambar ulang: awal atau akhir pelajaran, atau lewat tengah malam. */
     fun nextRefreshMillis(now: Calendar): Long {

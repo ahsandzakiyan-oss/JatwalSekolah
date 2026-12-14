@@ -11,8 +11,8 @@ android {
         applicationId = "id.jadwalsekolah"
         minSdk = 29
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     // Kunci tanda tangan tetap, supaya APK versi baru bisa menimpa versi lama tanpa uninstall.
