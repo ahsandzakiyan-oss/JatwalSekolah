@@ -3,4 +3,6 @@
     <string name="app_name">Jadwal Sekolah</string>
     <string name="widget_name">Jadwal hari ini</string>
     <string name="widget_desc">Pelajaran hari ini, otomatis mengikuti hari dan jam.</string>
+    <string name="days_widget_name">Jadwal per hari</string>
+    <string name="days_widget_desc">Ketuk Mon–Fri untuk melihat mata pelajaran hari itu.</string>
 </resources>
